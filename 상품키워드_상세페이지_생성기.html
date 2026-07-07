@@ -71,6 +71,22 @@
   }
   .ai-thumb.selected .check{display:flex;}
 
+  .upload-thumbs{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px;}
+  .upload-thumb{
+    position:relative;width:56px;height:56px;border-radius:8px;overflow:hidden;cursor:pointer;
+    border:2px solid transparent;flex:none;
+  }
+  .upload-thumb img{width:100%;height:100%;object-fit:cover;display:block;}
+  .upload-thumb.hero{border-color:var(--indigo);}
+  .upload-thumb .hero-badge{
+    position:absolute;bottom:0;left:0;right:0;background:rgba(67,56,202,0.9);color:#fff;
+    font-size:9px;font-weight:800;text-align:center;padding:1px 0;
+  }
+  .upload-thumb .remove-x{
+    position:absolute;top:-2px;right:-2px;width:16px;height:16px;border-radius:50%;
+    background:rgba(20,20,45,0.75);color:#fff;font-size:10px;line-height:16px;text-align:center;cursor:pointer;
+  }
+
   .btn{appearance:none;border:none;cursor:pointer;font-weight:700;font-size:14.5px;padding:12px 20px;border-radius:10px;transition:transform .08s ease;}
   .btn:active{transform:scale(0.98);}
   .btn:disabled{opacity:.6;cursor:not-allowed;}
@@ -273,12 +289,14 @@
         <p style="font-size:11.5px;color:var(--sub);margin:6px 0 0;">💡 상품명이 브랜드명·조어(예: "토이론")라 AI가 못 알아볼 때는, 실제로 어떤 상품인지 여기에 짧게 설명해주시면 훨씬 정확한 이미지가 나옵니다.</p>
       </div>
       <div>
-        <label class="field-label">상품 이미지 (선택)</label>
+        <label class="field-label">상품 이미지 (선택, 최대 10장)</label>
         <div class="imgdrop" id="imgDrop">
           <img id="imgPreview" style="display:none;">
-          <span class="hint" id="imgHint">클릭해서 이미지 업로드 (선택 사항)</span>
+          <span class="hint" id="imgHint">클릭해서 이미지 업로드 (최대 10장, 선택 사항)</span>
         </div>
-        <input type="file" id="imgInput" accept="image/*">
+        <input type="file" id="imgInput" accept="image/*" multiple>
+        <div id="uploadThumbs" class="upload-thumbs"></div>
+        <p style="font-size:11px;color:var(--sub);margin:6px 0 0;" id="uploadHint"></p>
         <div style="display:flex;gap:8px;margin-top:8px;align-items:center;">
           <button type="button" class="btn btn-ghost btn-sm" id="aiImgBtn" style="flex:1;">🎨 AI로 자동 생성</button>
           <select id="aiImgCount" style="border-radius:8px;border:1.5px solid var(--line);padding:7px 8px;font-size:12.5px;font-weight:700;color:var(--sub);background:#FBFBFE;">
@@ -376,23 +394,101 @@ let state = {
   lastImageAnalyzed: false
 };
 
-/* ---------------- 이미지 업로드 ---------------- */
+/* ---------------- 이미지 업로드 (최대 10장, 히어로 이미지 선택 가능) ---------------- */
 const imgDrop = document.getElementById('imgDrop');
 const imgInput = document.getElementById('imgInput');
 const imgPreview = document.getElementById('imgPreview');
 const imgHint = document.getElementById('imgHint');
+const uploadThumbs = document.getElementById('uploadThumbs');
+const uploadHint = document.getElementById('uploadHint');
+const MAX_UPLOAD_IMAGES = 10;
+state.uploadedImages = []; // { src, name }
+state.heroIndex = 0;
+
 imgDrop.addEventListener('click', ()=>imgInput.click());
+
 imgInput.addEventListener('change', (e)=>{
-  const file = e.target.files[0];
-  if(!file) return;
-  const reader = new FileReader();
-  reader.onload = (ev)=>{
-    imgPreview.src = ev.target.result;
-    imgPreview.style.display = 'block';
-    imgHint.textContent = file.name;
-  };
-  reader.readAsDataURL(file);
+  const files = Array.from(e.target.files || []);
+  if(!files.length) return;
+
+  const remainingSlots = MAX_UPLOAD_IMAGES - state.uploadedImages.length;
+  if(remainingSlots <= 0){
+    alert(`이미지는 최대 ${MAX_UPLOAD_IMAGES}장까지만 추가할 수 있어요.`);
+    imgInput.value = '';
+    return;
+  }
+  const filesToAdd = files.slice(0, remainingSlots);
+  if(files.length > remainingSlots){
+    alert(`최대 ${MAX_UPLOAD_IMAGES}장까지만 추가되어, ${filesToAdd.length}장만 반영했습니다.`);
+  }
+
+  let remaining = filesToAdd.length;
+  filesToAdd.forEach(file=>{
+    const reader = new FileReader();
+    reader.onload = (ev)=>{
+      state.uploadedImages.push({ src: ev.target.result, name: file.name });
+      remaining--;
+      if(remaining === 0) refreshImageUI();
+    };
+    reader.readAsDataURL(file);
+  });
+  imgInput.value = '';
 });
+
+function setHeroImage(idx){
+  state.heroIndex = idx;
+  refreshImageUI();
+}
+function removeUploadedImage(idx){
+  state.uploadedImages.splice(idx, 1);
+  if(state.heroIndex >= state.uploadedImages.length){
+    state.heroIndex = Math.max(0, state.uploadedImages.length - 1);
+  }
+  refreshImageUI();
+}
+function refreshImageUI(){
+  const imgs = state.uploadedImages;
+  if(imgs.length){
+    const hero = imgs[state.heroIndex] || imgs[0];
+    imgPreview.src = hero.src;
+    imgPreview.style.display = 'block';
+    imgHint.textContent = `${imgs.length}장 업로드됨 (대표 이미지: ${hero.name || '1번'})`;
+  } else {
+    imgPreview.src = '';
+    imgPreview.style.display = 'none';
+    imgHint.textContent = '클릭해서 이미지 업로드 (최대 10장, 선택 사항)';
+  }
+
+  uploadThumbs.innerHTML = imgs.map((img, i)=>`
+    <div class="upload-thumb ${i===state.heroIndex ? 'hero' : ''}" onclick="setHeroImage(${i})">
+      <img src="${img.src}">
+      ${i===state.heroIndex ? '<div class="hero-badge">대표</div>' : ''}
+      <span class="remove-x" onclick="event.stopPropagation(); removeUploadedImage(${i})">✕</span>
+    </div>`).join('');
+
+  if(imgs.length > 1){
+    uploadHint.innerHTML = `썸네일을 클릭하면 대표(히어로) 이미지로 바뀝니다. 나머지 ${imgs.length - 1}장은 <a href="#" onclick="event.preventDefault(); addRemainingImagesToGallery();" style="color:var(--indigo);font-weight:700;">상세페이지 갤러리에 한 번에 추가</a>할 수 있어요.`;
+  } else {
+    uploadHint.textContent = '';
+  }
+}
+function addRemainingImagesToGallery(){
+  const imgs = state.uploadedImages;
+  if(imgs.length <= 1){
+    alert("갤러리에 추가할 나머지 이미지가 없어요.");
+    return;
+  }
+  if(!document.getElementById('dp-media-items')){
+    alert("먼저 [전체 생성하기]를 눌러 상세페이지를 생성한 뒤에 갤러리에 추가할 수 있어요.");
+    return;
+  }
+  imgs.forEach((img, i)=>{
+    if(i === state.heroIndex) return;
+    state.mediaItems.push({ type:'image', src: img.src });
+  });
+  renderMediaGallery();
+  showToast('갤러리에 추가되었습니다');
+}
 
 /* 상세페이지 안의 히어로 이미지를 생성 후에도 바로 교체 */
 const heroImgInput = document.getElementById('heroImgInput');
