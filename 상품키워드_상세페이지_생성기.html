@@ -1,0 +1,1127 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>상품 키워드 · 상세페이지 · 영상 프롬프트 생성기</title>
+<style>
+  :root{
+    --bg:#F5F6FA;
+    --panel:#FFFFFF;
+    --ink:#1B1F3B;
+    --sub:#5B5F7A;
+    --line:#E3E5F0;
+    --indigo:#4338CA;
+    --indigo-deep:#2E2A8F;
+    --amber:#F5A524;
+    --mint:#12B886;
+    --danger:#E0405A;
+    --radius:14px;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    font-family:"Pretendard","Apple SD Gothic Neo","Segoe UI",sans-serif;
+    background:
+      radial-gradient(1200px 600px at 100% -10%, rgba(67,56,202,0.08), transparent),
+      var(--bg);
+    color:var(--ink);
+    -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:1100px;margin:0 auto;padding:36px 20px 80px;}
+  header.hero{display:flex;flex-direction:column;gap:6px;margin-bottom:28px;}
+  .eyebrow{font-size:12px;letter-spacing:.14em;font-weight:700;color:var(--indigo);text-transform:uppercase;}
+  h1{font-size:30px;margin:0;font-weight:800;letter-spacing:-0.02em;line-height:1.25;}
+  h1 span{color:var(--indigo);}
+  .lede{color:var(--sub);font-size:14.5px;margin:4px 0 0;max-width:640px;line-height:1.6;}
+
+  .panel{
+    background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);
+    padding:24px;box-shadow:0 1px 2px rgba(20,20,50,0.03);
+  }
+  .panel + .panel{margin-top:20px;}
+
+  .grid-input{display:grid;grid-template-columns:1.4fr 1fr;gap:20px;}
+  @media (max-width:760px){.grid-input{grid-template-columns:1fr;}}
+
+  label.field-label{display:block;font-size:12.5px;font-weight:700;color:var(--sub);margin-bottom:6px;letter-spacing:.02em;}
+  input[type=text]{
+    width:100%;padding:12px 14px;border-radius:10px;border:1.5px solid var(--line);
+    font-size:15px;background:#FBFBFE;color:var(--ink);
+  }
+  input[type=text]:focus{outline:none;border-color:var(--indigo);background:#fff;}
+
+  .imgdrop{
+    border:1.5px dashed var(--line);border-radius:10px;padding:14px;
+    display:flex;align-items:center;gap:12px;background:#FBFBFE;cursor:pointer;min-height:56px;
+  }
+  .imgdrop:hover{border-color:var(--indigo);}
+  .imgdrop img{width:44px;height:44px;object-fit:cover;border-radius:8px;}
+  .imgdrop .hint{font-size:12.5px;color:var(--sub);}
+  #imgInput{display:none;}
+  .ai-thumb{
+    position:relative;border-radius:8px;overflow:hidden;cursor:pointer;border:2px solid transparent;
+    aspect-ratio:1/1;background:#eee;
+  }
+  .ai-thumb img{width:100%;height:100%;object-fit:cover;display:block;}
+  .ai-thumb.selected{border-color:var(--indigo);}
+  .ai-thumb .check{
+    position:absolute;top:4px;right:4px;width:18px;height:18px;border-radius:50%;
+    background:var(--indigo);color:#fff;font-size:11px;display:none;align-items:center;justify-content:center;
+  }
+  .ai-thumb.selected .check{display:flex;}
+
+  .btn{appearance:none;border:none;cursor:pointer;font-weight:700;font-size:14.5px;padding:12px 20px;border-radius:10px;transition:transform .08s ease;}
+  .btn:active{transform:scale(0.98);}
+  .btn:disabled{opacity:.6;cursor:not-allowed;}
+  .btn-primary{background:var(--indigo);color:#fff;}
+  .btn-primary:hover{background:var(--indigo-deep);}
+  .btn-ghost{background:transparent;color:var(--indigo);border:1.5px solid var(--line);}
+  .btn-ghost:hover{border-color:var(--indigo);}
+  .btn-sm{padding:7px 12px;font-size:12.5px;border-radius:8px;}
+
+  .actions-row{display:flex;justify-content:flex-end;margin-top:16px;gap:10px;flex-wrap:wrap;}
+
+  .section-title{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;flex-wrap:wrap;gap:8px;}
+  .section-title h2{font-size:17px;margin:0;font-weight:800;display:flex;align-items:center;gap:8px;}
+  .section-title .num{
+    display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;
+    border-radius:7px;background:var(--indigo);color:#fff;font-size:12px;font-weight:800;
+  }
+
+  table.kw{width:100%;border-collapse:collapse;font-size:13.5px;}
+  table.kw th{
+    text-align:left;color:var(--sub);font-weight:700;font-size:12px;padding:8px 10px;
+    border-bottom:1.5px solid var(--line);text-transform:uppercase;letter-spacing:.04em;
+  }
+  table.kw td{padding:10px 10px;border-bottom:1px solid var(--line);}
+  table.kw tr:last-child td{border-bottom:none;}
+  .kwname{font-weight:700;}
+  .tag{display:inline-block;font-size:11px;font-weight:700;padding:2px 8px;border-radius:20px;}
+  .tag.high{background:rgba(18,184,134,0.12);color:var(--mint);}
+  .tag.mid{background:rgba(245,165,36,0.15);color:#B4770A;}
+  .tag.low{background:rgba(224,64,90,0.12);color:var(--danger);}
+  .bar-wrap{width:70px;height:6px;background:var(--line);border-radius:4px;overflow:hidden;display:inline-block;vertical-align:middle;margin-right:6px;}
+  .bar{height:100%;background:var(--indigo);}
+
+  .title-card{
+    border:1.5px solid var(--line);border-radius:10px;padding:12px 14px;margin-bottom:8px;
+    display:flex;justify-content:space-between;align-items:center;gap:10px;background:#FBFBFE;
+  }
+  .title-card .txt{font-size:14.5px;font-weight:600;line-height:1.5;}
+  .title-card .len{font-size:11px;color:var(--sub);white-space:nowrap;}
+
+  .ratio-toggle{display:inline-flex;border:1.5px solid var(--line);border-radius:10px;overflow:hidden;}
+  .ratio-toggle button{border:none;background:#fff;padding:9px 16px;font-weight:700;font-size:13px;cursor:pointer;color:var(--sub);}
+  .ratio-toggle button.active{background:var(--indigo);color:#fff;}
+
+  .prompt-box{
+    background:#12142B;color:#EDEEFB;border-radius:10px;padding:16px 18px;
+    font-family:"SFMono-Regular",Consolas,monospace;font-size:12.5px;line-height:1.75;white-space:pre-wrap;
+  }
+  .frame-preview{display:flex;align-items:center;justify-content:center;background:#12142B;border-radius:10px;margin-top:10px;height:130px;}
+  .frame-preview .shape{border:2px dashed #6C6FA8;border-radius:8px;color:#8B8EC7;font-size:11px;display:flex;align-items:center;justify-content:center;}
+
+  .empty{text-align:center;color:var(--sub);font-size:13.5px;padding:40px 10px;}
+  .copy-toast{
+    position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:var(--ink);color:#fff;
+    padding:10px 18px;border-radius:30px;font-size:13px;font-weight:600;opacity:0;pointer-events:none;transition:opacity .2s ease;
+  }
+  .copy-toast.show{opacity:1;}
+
+  .disclaimer{
+    font-size:12px;color:var(--sub);background:#FBFBFE;border:1px solid var(--line);
+    border-radius:10px;padding:12px 14px;margin-top:16px;line-height:1.6;
+  }
+  .footer-note{margin-top:30px;font-size:12px;color:var(--sub);text-align:center;}
+
+  .source-banner{display:flex;align-items:center;gap:8px;font-size:12.5px;font-weight:600;padding:9px 12px;border-radius:8px;margin-bottom:14px;}
+  .source-banner.real{background:rgba(18,184,134,0.1);color:#0B8A66;}
+  .source-banner.mock{background:rgba(245,165,36,0.12);color:#B4770A;}
+
+  /* ---- 업로드용 상세페이지 캔버스 ---- */
+  .detail-page{width:860px;margin:0 auto;background:#ffffff;color:#222;font-family:"Pretendard","Apple SD Gothic Neo",sans-serif;outline:none;}
+  .detail-page:focus{box-shadow:inset 0 0 0 2px rgba(67,56,202,0.25);}
+  .detail-page [contenteditable="true"]:hover, .detail-page *:hover{outline:1px dashed transparent;}
+  .detail-page .dp-h3:hover, .detail-page .dp-p:hover, .detail-page .dp-hero h2:hover, .detail-page .dp-eyebrow:hover,
+  .detail-page .dp-feature-card .t:hover, .detail-page .dp-feature-card .d:hover, .detail-page .dp-list li:hover,
+  .detail-page .dp-faq-item .q:hover, .detail-page .dp-faq-item .a:hover, .detail-page .dp-spec-table td:hover{
+    outline:1.5px dashed rgba(67,56,202,0.45);outline-offset:2px;cursor:text;
+  }
+  .detail-page .dp-hero-edit-btn{
+    position:absolute;top:16px;right:16px;z-index:3;background:rgba(20,20,45,0.55);color:#fff;
+    border:1.5px solid rgba(255,255,255,0.5);border-radius:20px;padding:7px 14px;font-size:12px;font-weight:700;
+    cursor:pointer;backdrop-filter:blur(2px);
+  }
+  .detail-page .dp-hero-edit-btn:hover{background:rgba(20,20,45,0.8);}
+  .detail-page .dp-hero{
+    position:relative;width:860px;height:520px;overflow:hidden;display:flex;align-items:flex-end;
+    background:linear-gradient(160deg,#2E2A8F 0%,#4338CA 55%,#6E63F0 100%);
+  }
+  .detail-page .dp-hero img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;}
+  .detail-page .dp-hero .dp-hero-overlay{
+    position:relative;z-index:2;padding:40px 48px;color:#fff;width:100%;
+    background:linear-gradient(0deg, rgba(10,10,30,0.72) 0%, rgba(10,10,30,0.15) 70%, rgba(10,10,30,0) 100%);
+  }
+  .detail-page .dp-eyebrow{font-size:13px;letter-spacing:.16em;font-weight:700;text-transform:uppercase;opacity:.85;}
+  .detail-page .dp-hero h2{font-size:36px;margin:8px 0 0;font-weight:800;line-height:1.3;}
+  .detail-page .dp-section{padding:56px 60px;}
+  .detail-page .dp-section.alt{background:#F6F7FB;}
+  .detail-page .dp-label{
+    display:inline-block;font-size:12px;font-weight:800;letter-spacing:.1em;color:#4338CA;
+    background:rgba(67,56,202,0.1);padding:5px 12px;border-radius:20px;margin-bottom:14px;text-transform:uppercase;
+  }
+  .detail-page .dp-h3{font-size:26px;font-weight:800;margin:0 0 16px;line-height:1.4;color:#1B1F3B;}
+  .detail-page .dp-p{font-size:16px;line-height:1.85;color:#3C3F55;margin:0 0 8px;}
+  .detail-page .dp-feature-grid{display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-top:24px;}
+  .detail-page .dp-feature-card{background:#fff;border:1.5px solid #E3E5F0;border-radius:14px;padding:22px 24px;}
+  .detail-page .dp-feature-card .n{
+    display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;
+    border-radius:9px;background:#4338CA;color:#fff;font-weight:800;font-size:13px;margin-bottom:12px;
+  }
+  .detail-page .dp-feature-card .t{font-size:16px;font-weight:800;margin-bottom:6px;color:#1B1F3B;}
+  .detail-page .dp-feature-card .d{font-size:13.5px;color:#5B5F7A;line-height:1.6;}
+  .detail-page .dp-tag-row{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px;}
+  .detail-page .dp-tag{font-size:12.5px;font-weight:700;color:#2E2A8F;background:#EDEBFF;padding:6px 14px;border-radius:20px;}
+  .detail-page .dp-list{margin:0;padding-left:0;list-style:none;}
+  .detail-page .dp-list li{display:flex;gap:10px;font-size:15.5px;color:#3C3F55;line-height:1.7;margin-bottom:10px;}
+  .detail-page .dp-list li::before{content:"✓";color:#12B886;font-weight:900;flex:none;}
+  .detail-page .dp-spec-table{width:100%;border-collapse:collapse;margin-top:8px;}
+  .detail-page .dp-spec-table td{padding:13px 16px;font-size:14.5px;border-bottom:1px solid #E3E5F0;}
+  .detail-page .dp-spec-table td:first-child{width:160px;font-weight:700;color:#5B5F7A;background:#F6F7FB;}
+  .detail-page .dp-faq-item{border-bottom:1px solid #E3E5F0;padding:18px 0;}
+  .detail-page .dp-faq-item .q{font-size:15.5px;font-weight:800;color:#1B1F3B;margin-bottom:6px;}
+  .detail-page .dp-faq-item .q::before{content:"Q. ";color:#4338CA;}
+  .detail-page .dp-faq-item .a{font-size:14.5px;color:#5B5F7A;line-height:1.7;}
+  .detail-page .dp-faq-item .a::before{content:"A. ";color:#12B886;font-weight:700;}
+  .detail-page .dp-cta{background:linear-gradient(135deg,#1B1F3B, #2E2A8F);color:#fff;text-align:center;padding:64px 40px;}
+  .detail-page .dp-cta .dp-h3{color:#fff;}
+  .detail-page .dp-cta .dp-p{color:rgba(255,255,255,0.82);}
+  .detail-page .dp-cta .dp-btn{
+    display:inline-block;margin-top:22px;background:#F5A524;color:#1B1F3B;font-weight:800;
+    padding:14px 34px;border-radius:30px;font-size:15px;
+  }
+  .detail-page .dp-footer{text-align:center;padding:24px;font-size:11.5px;color:#9AA0BC;background:#fff;}
+
+  .media-toolbar{
+    margin-top:16px;padding:16px 18px;border:1.5px dashed var(--line);border-radius:10px;background:#FBFBFE;
+  }
+  .detail-page .dp-media-item{position:relative;margin-bottom:20px;}
+  .detail-page .dp-media-item:last-child{margin-bottom:0;}
+  .detail-page .dp-media-item img, .detail-page .dp-media-item video{
+    width:100%;border-radius:10px;display:block;
+  }
+  .detail-page .dp-media-remove{
+    position:absolute;top:8px;right:8px;z-index:5;width:26px;height:26px;border-radius:50%;
+    background:rgba(20,20,45,0.7);color:#fff;border:none;cursor:pointer;font-size:13px;line-height:1;
+  }
+  .detail-page .dp-media-remove:hover{background:rgba(20,20,45,0.9);}
+
+  .clip-card{border:1.5px solid var(--line);border-radius:12px;padding:16px 18px;margin-bottom:16px;background:#FBFBFE;}
+  .clip-card .clip-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;}
+  .clip-card .clip-title{font-size:13.5px;font-weight:800;color:var(--indigo-deep);display:flex;align-items:center;gap:8px;}
+  .clip-card .clip-title .badge{background:var(--indigo);color:#fff;font-size:11px;font-weight:800;padding:3px 9px;border-radius:20px;}
+  .clip-card .clip-time{font-size:11.5px;color:var(--sub);font-weight:700;}
+</style>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+</head>
+<body>
+<div class="wrap">
+  <header class="hero">
+    <div class="eyebrow">Naver Shopping · Keyword Studio</div>
+    <h1>상품명 하나로 <span>키워드 · 제목 · 상세페이지 · 영상 프롬프트</span> 완성</h1>
+    <p class="lede">상품명(과 선택적으로 이미지)만 입력하면, 검색 노출에 유리한 키워드 조합과 제목, 바로 업로드 가능한 상세페이지, 숏폼 영상 제작용 프롬프트까지 한 번에 만들어 드립니다.</p>
+  </header>
+
+  <section class="panel">
+    <div class="section-title">
+      <h2><span class="num">0</span>네이버 실데이터 연동 (선택)</h2>
+      <span id="connStatus" class="tag mid">미확인</span>
+    </div>
+    <div class="grid-input" style="grid-template-columns:2fr 1fr;">
+      <div>
+        <label class="field-label">프록시 서버 주소 (로컬 또는 배포된 클라우드 주소)</label>
+        <input type="text" id="serverUrl" value="http://localhost:3787">
+      </div>
+      <div style="display:flex;align-items:flex-end;">
+        <button class="btn btn-ghost" style="width:100%;" id="checkBtn">연결 확인</button>
+      </div>
+    </div>
+    <div class="disclaimer">
+      ⓘ 실제 네이버 검색광고 API(키워드도구) 데이터를 쓰려면, 함께 제공되는 <b>server/</b> 폴더의 프록시 서버를 실행해야 합니다 (브라우저는 CORS 정책 때문에 네이버 API를 직접 호출할 수 없습니다). 서버가 없어도 이 페이지는 정상 작동하며, 이 경우 추정 로직 기반 목업 데이터로 자동 대체됩니다. 설치 방법은 <b>server/README.md</b>를 확인하세요.
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="section-title"><h2><span class="num">1</span>상품 정보 입력</h2></div>
+    <div class="grid-input">
+      <div>
+        <label class="field-label">상품명 / 핵심 단어</label>
+        <input type="text" id="productName" placeholder="예: 무선 미니 가습기">
+        <label class="field-label" style="margin-top:14px;">AI 이미지 설명 (선택 — 상품명만으론 어색할 때 추가로 적어주세요)</label>
+        <input type="text" id="aiImgDesc" placeholder="예: 나무 재질 원목 장난감 병정 피규어, 어린이 장난감, 밝은 배경">
+        <p style="font-size:11.5px;color:var(--sub);margin:6px 0 0;">💡 상품명이 브랜드명·조어(예: "토이론")라 AI가 못 알아볼 때는, 실제로 어떤 상품인지 여기에 짧게 설명해주시면 훨씬 정확한 이미지가 나옵니다.</p>
+      </div>
+      <div>
+        <label class="field-label">상품 이미지 (선택)</label>
+        <div class="imgdrop" id="imgDrop">
+          <img id="imgPreview" style="display:none;">
+          <span class="hint" id="imgHint">클릭해서 이미지 업로드 (선택 사항)</span>
+        </div>
+        <input type="file" id="imgInput" accept="image/*">
+        <div style="display:flex;gap:8px;margin-top:8px;align-items:center;">
+          <button type="button" class="btn btn-ghost btn-sm" id="aiImgBtn" style="flex:1;">🎨 AI로 자동 생성</button>
+          <select id="aiImgCount" style="border-radius:8px;border:1.5px solid var(--line);padding:7px 8px;font-size:12.5px;font-weight:700;color:var(--sub);background:#FBFBFE;">
+            <option value="1">1장</option>
+            <option value="2">2장</option>
+            <option value="3" selected>3장</option>
+            <option value="4">4장</option>
+          </select>
+        </div>
+        <div id="aiImgGallery" style="display:none;margin-top:10px;grid-template-columns:repeat(auto-fill,minmax(70px,1fr));gap:8px;"></div>
+      </div>
+    </div>
+    <div class="actions-row">
+      <button class="btn btn-primary" id="genBtn">전체 생성하기</button>
+    </div>
+  </section>
+
+  <section class="panel" id="kwPanel">
+    <div class="section-title">
+      <h2><span class="num">2</span>추천 키워드</h2>
+      <button class="btn btn-ghost btn-sm" onclick="copyKeywords()">키워드 복사</button>
+    </div>
+    <div id="dataSourceBanner"></div>
+    <div id="kwBody"><div class="empty">상품명을 입력하고 [전체 생성하기]를 눌러주세요.</div></div>
+  </section>
+
+  <section class="panel" id="titlePanel">
+    <div class="section-title"><h2><span class="num">3</span>제목 추천</h2></div>
+    <div id="titleBody"><div class="empty">제목 추천이 여기에 표시됩니다.</div></div>
+  </section>
+
+  <section class="panel" id="detailPanel">
+    <div class="section-title">
+      <h2><span class="num">4</span>상세페이지 (업로드용)</h2>
+      <div style="display:flex;gap:8px;">
+        <button class="btn btn-ghost btn-sm" onclick="copyDetailHTML()">HTML 복사</button>
+        <button class="btn btn-ghost btn-sm" onclick="copyDetail()">텍스트 복사</button>
+        <button class="btn btn-primary btn-sm" id="downloadImgBtn" onclick="downloadDetailImage()">이미지로 다운로드</button>
+      </div>
+    </div>
+    <p style="font-size:12px;color:var(--sub);margin:0 0 14px;">폭 860px(스마트스토어 상세페이지 권장 폭) 기준으로 렌더링됩니다. <b>제목·본문 어디든 클릭하면 바로 수정</b>할 수 있고, 이미지는 <b>이미지 위 "이미지 변경" 버튼</b>으로 바꿀 수 있습니다. 다 고친 뒤 <b>[이미지로 다운로드]</b>를 누르면 PNG로 저장되어 상세페이지 등록란에 바로 업로드할 수 있습니다.</p>
+    <div style="overflow-x:auto;border:1px solid var(--line);border-radius:10px;background:#EEF0F7;padding:20px 0;">
+      <div id="detailCanvas" class="detail-page" contenteditable="true" spellcheck="false">
+        <div class="empty">상세페이지가 여기에 표시됩니다.</div>
+      </div>
+    </div>
+    <input type="file" id="heroImgInput" accept="image/*" style="display:none;">
+
+    <div class="media-toolbar">
+      <span class="field-label" style="margin:0;">📎 이미지 · 영상 추가 (개수 제한 없음)</span>
+      <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;">
+        <button type="button" class="btn btn-ghost btn-sm" onclick="document.getElementById('mediaImgInput').click()">+ 이미지 추가</button>
+        <input type="file" id="mediaImgInput" accept="image/*" multiple style="display:none;">
+        <button type="button" class="btn btn-ghost btn-sm" onclick="document.getElementById('mediaVidInput').click()">+ 동영상 파일(mp4)</button>
+        <input type="file" id="mediaVidInput" accept="video/mp4" style="display:none;">
+        <input type="text" id="mediaUrlInput" placeholder="유튜브/쇼츠/릴스/틱톡 링크 붙여넣기" style="flex:1;min-width:220px;padding:9px 12px;border-radius:8px;border:1.5px solid var(--line);font-size:13px;">
+        <button type="button" class="btn btn-primary btn-sm" onclick="addMediaFromUrl()">+ 링크 추가</button>
+      </div>
+      <p style="font-size:11.5px;color:var(--sub);margin:10px 0 0;">⚠️ 영상은 <b>[이미지로 다운로드]</b>(정적 PNG)에는 재생되는 형태로 담기지 않습니다. 영상까지 살리려면 <b>[HTML 복사]</b>한 내용을 실제 웹페이지/블로그/스마트스토어 "HTML 직접 입력"에 붙여넣어 사용하세요. 이미지는 PNG 다운로드에도 그대로 포함됩니다.</p>
+    </div>
+  </section>
+
+  <section class="panel" id="videoPanel">
+    <div class="section-title">
+      <h2><span class="num">5</span>영상 제작용 프롬프트</h2>
+      <span style="font-size:12px;color:var(--sub);font-weight:700;">클립 3개 · 5초 × 3 = 총 15초</span>
+    </div>
+    <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:6px;">
+      <span class="field-label" style="margin:0;">화면 비율</span>
+      <div class="ratio-toggle">
+        <button id="ratio916" class="active" onclick="setRatio('9:16')">9:16 (숏폼)</button>
+        <button id="ratio169" onclick="setRatio('16:9')">16:9 (와이드)</button>
+      </div>
+    </div>
+    <div class="frame-preview" id="framePreview"></div>
+    <p style="font-size:12px;color:var(--sub);margin:14px 0 4px;">각 박스는 영상 생성 AI(런웨이, 픽사버스, 클링, 루마 등)에 <b>그대로 복사해서 붙여넣을 수 있는 독립 프롬프트</b>입니다. 클립1 → 클립2 → 클립3 순서로 각각 생성한 뒤 이어 붙이면 총 15초 영상이 됩니다.</p>
+    <div id="videoClips"></div>
+  </section>
+
+  <p class="footer-note">Generated locally in your browser · 실제 서비스 연동 시 네이버 검색광고 API / 데이터랩 API 키를 서버에 안전하게 보관하고 이 화면의 데이터 소스만 교체하세요.</p>
+</div>
+
+<div class="copy-toast" id="toast">복사되었습니다</div>
+
+<script>
+/* ---------------- 상태 ---------------- */
+let state = {
+  product: "",
+  keywords: [],
+  ratio: "9:16",
+  usingRealData: false,
+  videoPrompts: [],
+  mediaItems: [],
+  lastAICopy: null
+};
+
+/* ---------------- 이미지 업로드 ---------------- */
+const imgDrop = document.getElementById('imgDrop');
+const imgInput = document.getElementById('imgInput');
+const imgPreview = document.getElementById('imgPreview');
+const imgHint = document.getElementById('imgHint');
+imgDrop.addEventListener('click', ()=>imgInput.click());
+imgInput.addEventListener('change', (e)=>{
+  const file = e.target.files[0];
+  if(!file) return;
+  const reader = new FileReader();
+  reader.onload = (ev)=>{
+    imgPreview.src = ev.target.result;
+    imgPreview.style.display = 'block';
+    imgHint.textContent = file.name;
+  };
+  reader.readAsDataURL(file);
+});
+
+/* 상세페이지 안의 히어로 이미지를 생성 후에도 바로 교체 */
+const heroImgInput = document.getElementById('heroImgInput');
+heroImgInput.addEventListener('change', (e)=>{
+  const file = e.target.files[0];
+  if(!file) return;
+  const reader = new FileReader();
+  reader.onload = (ev)=>{
+    const hero = document.querySelector('#detailCanvas .dp-hero');
+    if(!hero) return;
+    let heroImg = hero.querySelector('img');
+    if(!heroImg){
+      heroImg = document.createElement('img');
+      heroImg.crossOrigin = 'anonymous';
+      hero.prepend(heroImg);
+    }
+    heroImg.src = ev.target.result;
+  };
+  reader.readAsDataURL(file);
+});
+
+/* ---------------- 상세페이지 미디어(이미지/영상) 무제한 추가 ---------------- */
+function renderMediaGallery(){
+  const container = document.getElementById('dp-media-items');
+  if(!container) return;
+  if(!state.mediaItems.length){
+    container.innerHTML = `<p class="dp-p" style="color:#9AA0BC;font-style:italic;">아직 추가된 이미지/영상이 없습니다. 아래 "미디어 추가" 도구로 넣어보세요.</p>`;
+    return;
+  }
+  container.innerHTML = state.mediaItems.map((item, i)=>{
+    const removeBtn = `<button type="button" class="dp-media-remove" contenteditable="false" onclick="removeMedia(${i})">✕</button>`;
+    if(item.type === 'image'){
+      return `<div class="dp-media-item" contenteditable="false">${removeBtn}<img src="${item.src}" crossorigin="anonymous"></div>`;
+    }
+    if(item.kind === 'file'){
+      return `<div class="dp-media-item" contenteditable="false">${removeBtn}<video src="${item.src}" controls></video></div>`;
+    }
+    const ratio = item.vertical ? '9/16' : '16/9';
+    return `<div class="dp-media-item" contenteditable="false">${removeBtn}
+      <div style="position:relative;width:100%;aspect-ratio:${ratio};">
+        <iframe src="${item.embedUrl}" style="position:absolute;inset:0;width:100%;height:100%;border:0;border-radius:10px;" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function removeMedia(i){
+  state.mediaItems.splice(i, 1);
+  renderMediaGallery();
+}
+
+function ensureGalleryExists(){
+  if(!document.getElementById('dp-media-items')){
+    alert("먼저 [전체 생성하기]를 눌러 상세페이지를 생성한 뒤에 미디어를 추가할 수 있어요.");
+    return false;
+  }
+  return true;
+}
+
+const mediaImgInput = document.getElementById('mediaImgInput');
+mediaImgInput.addEventListener('change', (e)=>{
+  const files = Array.from(e.target.files || []);
+  if(!files.length) return;
+  if(!ensureGalleryExists()){ mediaImgInput.value = ''; return; }
+  let remaining = files.length;
+  files.forEach(file=>{
+    const reader = new FileReader();
+    reader.onload = (ev)=>{
+      state.mediaItems.push({type:'image', src: ev.target.result});
+      remaining--;
+      if(remaining === 0) renderMediaGallery();
+    };
+    reader.readAsDataURL(file);
+  });
+  mediaImgInput.value = '';
+});
+
+const mediaVidInput = document.getElementById('mediaVidInput');
+mediaVidInput.addEventListener('change', (e)=>{
+  const file = e.target.files[0];
+  if(!file) return;
+  if(!ensureGalleryExists()){ mediaVidInput.value = ''; return; }
+  const objectUrl = URL.createObjectURL(file);
+  state.mediaItems.push({type:'video', kind:'file', src: objectUrl});
+  renderMediaGallery();
+  mediaVidInput.value = '';
+});
+
+function parseVideoUrl(url){
+  let m;
+  m = url.match(/(?:youtube\.com\/(?:watch\?v=|shorts\/)|youtu\.be\/)([a-zA-Z0-9_-]{11})/);
+  if(m){
+    const isShorts = url.includes('/shorts/');
+    return { platform:'youtube', embedUrl:`https://www.youtube.com/embed/${m[1]}`, vertical: isShorts };
+  }
+  m = url.match(/instagram\.com\/(?:reel|p)\/([a-zA-Z0-9_-]+)/);
+  if(m){
+    return { platform:'instagram', embedUrl:`https://www.instagram.com/reel/${m[1]}/embed`, vertical:true };
+  }
+  m = url.match(/tiktok\.com\/@[\w.-]+\/video\/(\d+)/);
+  if(m){
+    return { platform:'tiktok', embedUrl:`https://www.tiktok.com/embed/v2/${m[1]}`, vertical:true };
+  }
+  return null;
+}
+
+function addMediaFromUrl(){
+  const input = document.getElementById('mediaUrlInput');
+  const url = input.value.trim();
+  if(!url) return;
+  if(!ensureGalleryExists()) return;
+  const parsed = parseVideoUrl(url);
+  if(!parsed){
+    alert("유튜브(쇼츠 포함) / 인스타그램 릴스 / 틱톡 링크 형식만 지원합니다. 링크를 다시 확인해주세요.");
+    return;
+  }
+  state.mediaItems.push({type:'video', kind: parsed.platform, embedUrl: parsed.embedUrl, vertical: parsed.vertical});
+  renderMediaGallery();
+  input.value = '';
+}
+
+/* ---------------- AI 이미지 자동 생성 (서버 프록시 필요) ---------------- */
+async function fetchOneAIImage(prompt, base){
+  const seed = Math.floor(Math.random()*1000000);
+  const url = `${base}/api/generate-image?prompt=${encodeURIComponent(prompt)}&width=1024&height=618&seed=${seed}`;
+  const ctrl = new AbortController();
+  const t = setTimeout(()=>ctrl.abort(), 25000);
+  try{
+    const res = await fetch(url, {signal: ctrl.signal});
+    clearTimeout(t);
+    if(!res.ok) throw new Error('generate failed');
+    const blob = await res.blob();
+    return URL.createObjectURL(blob);
+  }catch(e){
+    clearTimeout(t);
+    return null;
+  }
+}
+
+function applySelectedImage(objectUrl){
+  imgPreview.crossOrigin = 'anonymous';
+  imgPreview.src = objectUrl;
+  imgPreview.style.display = 'block';
+  imgHint.textContent = "AI 생성 이미지";
+
+  const hero = document.querySelector('#detailCanvas .dp-hero');
+  if(hero){
+    let heroImg = hero.querySelector('img');
+    if(!heroImg){
+      heroImg = document.createElement('img');
+      heroImg.crossOrigin = 'anonymous';
+      hero.prepend(heroImg);
+    }
+    heroImg.src = objectUrl;
+  }
+}
+
+function renderAIGallery(urls){
+  const gallery = document.getElementById('aiImgGallery');
+  if(!urls.length){
+    gallery.style.display = 'none';
+    gallery.innerHTML = '';
+    return;
+  }
+  gallery.style.display = 'grid';
+  gallery.innerHTML = urls.map((u, i)=>`
+    <div class="ai-thumb" data-idx="${i}" onclick="selectAIThumb(${i})">
+      <img src="${u}">
+      <span class="check">✓</span>
+    </div>`).join('');
+  // 기본으로 첫 번째 이미지 선택
+  selectAIThumb(0);
+}
+window.aiImgUrls = [];
+function selectAIThumb(i){
+  window.aiImgUrls_selectedIdx = i;
+  document.querySelectorAll('#aiImgGallery .ai-thumb').forEach(el=>{
+    el.classList.toggle('selected', Number(el.dataset.idx) === i);
+  });
+  applySelectedImage(window.aiImgUrls[i]);
+}
+
+async function generateAIImage(){
+  const product = document.getElementById('productName').value.trim();
+  if(!product){
+    alert("상품명을 먼저 입력해 주세요.");
+    return;
+  }
+  const desc = document.getElementById('aiImgDesc').value.trim();
+  const count = Math.max(1, Math.min(4, Number(document.getElementById('aiImgCount').value) || 1));
+
+  const btn = document.getElementById('aiImgBtn');
+  const original = btn.textContent;
+  btn.disabled = true;
+  btn.textContent = `AI 이미지 ${count}장 생성 중... (최대 30초)`;
+
+  const promptCore = desc ? `${product}, ${desc}` : product;
+  const prompt = `${promptCore}, professional e-commerce product photography, studio lighting, clean background, high quality, realistic`;
+  const base = getServerUrl();
+
+  try{
+    const results = await Promise.all(
+      Array.from({length: count}, () => fetchOneAIImage(prompt, base))
+    );
+    const urls = results.filter(Boolean);
+    if(!urls.length) throw new Error('all failed');
+    window.aiImgUrls = urls;
+    renderAIGallery(urls);
+    if(urls.length < count){
+      alert(`${count}장 중 ${urls.length}장만 성공적으로 생성됐습니다. 나머지는 실패했으니 필요하면 다시 눌러주세요.`);
+    }
+  }catch(e){
+    alert("AI 이미지 생성에 실패했습니다. 서버(server/)가 켜져 있는지, 인터넷 연결을 확인한 뒤 다시 시도해주세요.");
+  }finally{
+    btn.disabled = false;
+    btn.textContent = original;
+  }
+}
+document.getElementById('aiImgBtn').addEventListener('click', generateAIImage);
+
+/* ---------------- 서버(프록시) 연결 ---------------- */
+function getServerUrl(){
+  return document.getElementById('serverUrl').value.trim().replace(/\/$/, '');
+}
+function setConnStatus(mode){
+  const el = document.getElementById('connStatus');
+  el.classList.remove('high','mid','low');
+  if(mode === 'ok'){ el.classList.add('high'); el.textContent = '연결됨 · 실데이터 사용 가능'; }
+  else if(mode === 'fail'){ el.classList.add('low'); el.textContent = '연결 실패 · 목업 데이터 사용'; }
+  else { el.classList.add('mid'); el.textContent = '미확인'; }
+}
+async function checkServer(){
+  const base = getServerUrl();
+  try{
+    const ctrl = new AbortController();
+    const t = setTimeout(()=>ctrl.abort(), 3000);
+    const res = await fetch(`${base}/api/health`, {signal: ctrl.signal});
+    clearTimeout(t);
+    if(res.ok){ setConnStatus('ok'); return true; }
+    setConnStatus('fail'); return false;
+  }catch(e){
+    setConnStatus('fail'); return false;
+  }
+}
+document.getElementById('checkBtn').addEventListener('click', checkServer);
+
+function compFromIdx(idx){
+  if(idx === '낮음') return {cls:'high', label:'낮음'};
+  if(idx === '높음') return {cls:'low', label:'높음'};
+  return {cls:'mid', label:'중간'};
+}
+
+async function fetchRealKeywords(product){
+  const base = getServerUrl();
+  const ctrl = new AbortController();
+  const t = setTimeout(()=>ctrl.abort(), 8000);
+  try{
+    const res = await fetch(`${base}/api/keywords?seed=${encodeURIComponent(product)}`, {signal: ctrl.signal});
+    clearTimeout(t);
+    if(!res.ok) throw new Error('server error');
+    const data = await res.json();
+    if(!data.keywords || !data.keywords.length) throw new Error('empty');
+    const list = data.keywords.map(k=>{
+      const comp = compFromIdx(k.competitionIdx);
+      const compWeight = comp.label === '낮음' ? 1 : comp.label === '중간' ? 2 : 3;
+      return {
+        kw: k.keyword,
+        type: k.keyword.replace(/\s/g,'') === product.replace(/\s/g,'') ? '핵심' : '연관',
+        volume: k.totalVolume,
+        compClass: comp.cls,
+        compLabelText: comp.label,
+        mobileRatio: k.mobileRatio,
+        rankScore: k.totalVolume / (compWeight*100)
+      };
+    });
+    list.sort((a,b)=> b.rankScore - a.rankScore);
+    return list.slice(0, 20);
+  }catch(e){
+    clearTimeout(t);
+    return null;
+  }
+}
+
+/* Groq AI 기반 제목/상세페이지/영상 프롬프트 카피 요청 */
+async function fetchAICopy(product, keywords, description){
+  const base = getServerUrl();
+  const ctrl = new AbortController();
+  const t = setTimeout(()=>ctrl.abort(), 30000);
+  try{
+    const res = await fetch(`${base}/api/generate-copy`, {
+      method: 'POST',
+      headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({
+        product,
+        description: description || '',
+        keywords: keywords.slice(0,8).map(k=>k.kw)
+      }),
+      signal: ctrl.signal
+    });
+    clearTimeout(t);
+    if(!res.ok) throw new Error('server error');
+    const data = await res.json();
+    if(!data.copy) throw new Error('no copy');
+    return data.copy;
+  }catch(e){
+    clearTimeout(t);
+    return null;
+  }
+}
+
+/* ---------------- 사전 데이터 (목업용) ---------------- */
+const ATTR = ["가성비","프리미엄","대용량","미니","무선","저소음","경량","방수","고급형","실용적인","1인용","다용도"];
+const SITU = ["선물용","캠핑용","사무실용","자취","신혼집","홈카페","아웃도어","여행용","자취방","기숙사"];
+const SEASON = ["여름","겨울","환절기","신학기","명절선물","연말선물"];
+const INTENT = ["추천","순위","비교","할인","best","후기"];
+
+function seedRand(str, salt){
+  let h = 0;
+  const s = str + "_" + salt;
+  for(let i=0;i<s.length;i++){ h = (h*31 + s.charCodeAt(i)) >>> 0; }
+  return (h % 1000) / 1000;
+}
+
+function buildKeywordPool(product){
+  const pool = [];
+  pool.push({kw: product, type:"핵심"});
+  ATTR.forEach(a=> pool.push({kw:`${a} ${product}`, type:"속성"}));
+  SITU.forEach(s=> pool.push({kw:`${s} ${product}`, type:"상황"}));
+  SEASON.forEach(s=> pool.push({kw:`${s} ${product}`, type:"시즌"}));
+  INTENT.forEach(i=> pool.push({kw:`${product} ${i}`, type:"의도"}));
+  for(let i=0;i<4;i++){
+    const a = ATTR[Math.floor(seedRand(product,"a"+i)*ATTR.length)];
+    const s = SITU[Math.floor(seedRand(product,"s"+i)*SITU.length)];
+    pool.push({kw:`${a} ${s} ${product}`, type:"롱테일"});
+  }
+  return pool;
+}
+
+function compLabelFromScore(c){
+  if(c < 0.35) return {cls:"high", label:"낮음"};
+  if(c < 0.65) return {cls:"mid", label:"중간"};
+  return {cls:"low", label:"높음"};
+}
+
+function scoreKeywords(product){
+  const pool = buildKeywordPool(product);
+  const seen = new Set();
+  const scored = pool.filter(p=>{
+    if(seen.has(p.kw)) return false;
+    seen.add(p.kw); return true;
+  }).map((p)=>{
+    const lenFactor = Math.max(0.15, 1 - (p.kw.length - product.length) * 0.045);
+    const baseVolume = p.type === "핵심" ? 12000 : 800;
+    const rnd = seedRand(p.kw, "vol");
+    const volume = Math.max(30, Math.round(baseVolume * (0.4 + rnd*0.8) * lenFactor));
+    const competition = Math.min(0.98, Math.max(0.05, (1-lenFactor) * 0.6 + seedRand(p.kw,"comp")*0.4));
+    const mobileRatio = Math.round(60 + seedRand(p.kw,"mob")*25);
+    const rankScore = volume / (competition*100 + 5);
+    const comp = compLabelFromScore(competition);
+    return {...p, volume, competition, mobileRatio, rankScore, compClass: comp.cls, compLabelText: comp.label};
+  });
+  scored.sort((a,b)=> b.rankScore - a.rankScore);
+  return scored.slice(0, 14);
+}
+
+/* ---------------- 렌더링: 키워드 ---------------- */
+function renderKeywords(kws, isReal){
+  const banner = document.getElementById('dataSourceBanner');
+  banner.innerHTML = isReal
+    ? `<div class="source-banner real">🟢 네이버 검색광고 API 실데이터 기준 (검색량 = PC+모바일 월간 조회수)</div>`
+    : `<div class="source-banner mock">🟡 목업(추정) 데이터 — server/ 프록시 서버를 실행하면 실제 검색량으로 표시됩니다</div>`;
+  let rows = kws.map((k, i)=>{
+    return `<tr>
+      <td>${i+1}</td>
+      <td class="kwname">${k.kw}</td>
+      <td>${k.type}</td>
+      <td>${k.volume.toLocaleString()}</td>
+      <td><span class="tag ${k.compClass}">${k.compLabelText}</span></td>
+      <td><span class="bar-wrap"><span class="bar" style="width:${k.mobileRatio}%"></span></span>${k.mobileRatio}%</td>
+    </tr>`;
+  }).join("");
+  document.getElementById('kwBody').innerHTML = `
+    <table class="kw">
+      <thead><tr><th>순위</th><th>키워드</th><th>유형</th><th>${isReal ? '월간 검색량' : '추정 검색량'}</th><th>경쟁도</th><th>모바일 비중</th></tr></thead>
+      <tbody>${rows}</tbody>
+    </table>`;
+}
+
+/* ---------------- 렌더링: 제목 ---------------- */
+function renderTitles(product, kws, aiCopy){
+  let cand;
+  let isAI = false;
+  if(aiCopy && Array.isArray(aiCopy.titles) && aiCopy.titles.length){
+    cand = aiCopy.titles.slice(0,4);
+    isAI = true;
+  } else {
+    const top = kws.slice(0,6).map(k=>k.kw);
+    cand = [
+      `${top[1] || product} ${top[2] ? top[2].replace(product,'').trim() : ''} ${product}`.replace(/\s+/g,' ').trim(),
+      `${product} ${top[3] ? top[3].replace(product,'').trim() : ''} 추천 BEST`.replace(/\s+/g,' ').trim(),
+      `[${new Date().getFullYear()}] ${top[4] || product} 인기 ${product}`.replace(/\s+/g,' ').trim(),
+      `${product} · ${ATTR[Math.floor(seedRand(product,'t1')*ATTR.length)]} · ${SITU[Math.floor(seedRand(product,'t2')*SITU.length)]}`,
+    ];
+  }
+  const banner = isAI
+    ? `<div class="source-banner real">🟢 AI가 이 상품에 맞춰 직접 작성</div>`
+    : `<div class="source-banner mock">🟡 템플릿 기반 문구 — server/.env에 GROQ_API_KEY를 넣으면 AI가 직접 작성한 제목으로 바뀝니다</div>`;
+  document.getElementById('titleBody').innerHTML = banner + cand.map(t=>`
+    <div class="title-card">
+      <span class="txt">${t}</span>
+      <span class="len">${t.length}자</span>
+    </div>`).join("");
+}
+
+/* ---------------- 렌더링: 상세페이지 (업로드용) ---------------- */
+function renderDetail(product, kws, aiCopy){
+  const kwList = kws.slice(0,8).map(k=>k.kw);
+  const hasImg = imgPreview.style.display !== 'none' && imgPreview.src;
+  const heroMedia = hasImg ? `<img src="${imgPreview.src}" alt="${product}" crossorigin="anonymous">` : '';
+
+  let content;
+  const isAI = Boolean(aiCopy);
+  if(isAI){
+    content = {
+      eyebrow: aiCopy.heroTagline ? aiCopy.heroTagline.slice(0,24) : product,
+      introHeading: aiCopy.heroTagline || `"${product}" 제대로 알아보기`,
+      introText: aiCopy.intro || '',
+      features: (aiCopy.features && aiCopy.features.length ? aiCopy.features : []).slice(0,4),
+      recommend: (aiCopy.recommend && aiCopy.recommend.length ? aiCopy.recommend : []).slice(0,3),
+      faq: (aiCopy.faq && aiCopy.faq.length ? aiCopy.faq : []).slice(0,2),
+      closing: aiCopy.closing || `지금 ${product}을(를) 만나보세요.`
+    };
+  } else {
+    const attr1 = ATTR[Math.floor(seedRand(product,'d1')*ATTR.length)];
+    const attr2 = ATTR[Math.floor(seedRand(product,'d2')*ATTR.length)];
+    const situ = SITU[Math.floor(seedRand(product,'d3')*SITU.length)];
+    content = {
+      eyebrow: `${situ} · ${attr1}`,
+      introHeading: `"${situ}에 딱 맞는 ${attr1} ${product}"`,
+      introText: `${product}을(를) 고를 때 가장 많이 비교하는 기준은 ${attr1}, ${attr2}, 그리고 ${situ} 활용도입니다. 이 제품은 세 가지 기준을 모두 충족하도록 설계되어, 처음 구매하는 분들도 쉽게 만족할 수 있습니다.`,
+      features: [
+        {title:`${attr1} 설계`, desc:`${situ}에서도 부담 없이 사용할 수 있도록 ${attr1} 포인트에 집중했습니다.`},
+        {title:`${attr2} 사용감`, desc:`반복 사용에도 무리 없는 내구성과 편안한 사용감을 제공합니다.`},
+        {title:`${situ} 최적화`, desc:`${situ} 환경/용도에 맞춰 실사용성을 고려해 구성했습니다.`},
+        {title:`검증된 인기 키워드`, desc:`${kwList.slice(0,3).join(', ')} 등 실제 검색 수요가 확인된 상품입니다.`}
+      ],
+      recommend: [
+        `${situ}용으로 ${product}을(를) 찾고 계신 분`,
+        `${attr1}과(와) ${attr2}을(를) 동시에 원하는 분`,
+        `선물 또는 자기용으로 실패 없는 선택을 원하는 분`
+      ],
+      faq: [
+        {q:`${situ}에서도 사용 가능한가요?`, a:`네, ${situ} 환경을 고려해 설계되었습니다.`},
+        {q:`배송은 얼마나 걸리나요?`, a:`결제 후 영업일 기준 1~3일 이내 발송됩니다.`}
+      ],
+      closing: `${situ} 어디서든, ${attr1}·${attr2}의 차이를 직접 경험해보세요.`
+    };
+  }
+
+  const sourceBanner = isAI
+    ? `<div class="dp-section" style="padding:14px 60px 0;"><div class="source-banner real" contenteditable="false">🟢 AI가 이 상품에 맞춰 직접 작성한 카피입니다</div></div>`
+    : `<div class="dp-section" style="padding:14px 60px 0;"><div class="source-banner mock" contenteditable="false">🟡 템플릿 기반 문구 — server/.env에 GROQ_API_KEY를 넣으면 AI가 직접 작성합니다</div></div>`;
+
+  document.getElementById('detailCanvas').innerHTML = `
+    <div class="dp-hero">
+      ${heroMedia}
+      <button type="button" class="dp-hero-edit-btn" contenteditable="false" onclick="document.getElementById('heroImgInput').click()">🖼 이미지 변경</button>
+      <div class="dp-hero-overlay">
+        <div class="dp-eyebrow">${content.eyebrow}</div>
+        <h2>${product}</h2>
+      </div>
+    </div>
+    ${sourceBanner}
+
+    <div class="dp-section">
+      <span class="dp-label">Intro</span>
+      <h3 class="dp-h3">${content.introHeading}</h3>
+      <p class="dp-p">${content.introText}</p>
+      <div class="dp-tag-row">
+        ${kwList.slice(0,6).map(k=>`<span class="dp-tag">#${k.replace(/\s+/g,'')}</span>`).join('')}
+      </div>
+    </div>
+
+    <div class="dp-section alt">
+      <span class="dp-label">Feature</span>
+      <h3 class="dp-h3">핵심 특징 한눈에 보기</h3>
+      <div class="dp-feature-grid">
+        ${content.features.map((f,i)=>`
+        <div class="dp-feature-card">
+          <div class="n">${i+1}</div>
+          <div class="t">${f.title}</div>
+          <div class="d">${f.desc}</div>
+        </div>`).join('')}
+      </div>
+    </div>
+
+    <div class="dp-section">
+      <span class="dp-label">Recommend</span>
+      <h3 class="dp-h3">이런 분께 추천해요</h3>
+      <ul class="dp-list">
+        ${content.recommend.map(r=>`<li>${r}</li>`).join('')}
+      </ul>
+    </div>
+
+    <div class="dp-section">
+      <span class="dp-label" contenteditable="false">Gallery</span>
+      <h3 class="dp-h3">추가 이미지 · 영상</h3>
+      <div id="dp-media-items" contenteditable="false"></div>
+    </div>
+
+    <div class="dp-section alt">
+      <span class="dp-label">Spec</span>
+      <h3 class="dp-h3">상품 정보 (실제 값으로 교체해 주세요)</h3>
+      <table class="dp-spec-table">
+        <tr><td>사이즈 / 무게</td><td>상세 입력 필요</td></tr>
+        <tr><td>소재</td><td>상세 입력 필요</td></tr>
+        <tr><td>구성품</td><td>본품, 사용설명서, 패키지</td></tr>
+        <tr><td>제조국</td><td>상세 입력 필요</td></tr>
+        <tr><td>A/S 안내</td><td>상세 입력 필요</td></tr>
+      </table>
+    </div>
+
+    <div class="dp-section">
+      <span class="dp-label">FAQ</span>
+      <h3 class="dp-h3">자주 묻는 질문</h3>
+      ${content.faq.map(f=>`
+      <div class="dp-faq-item">
+        <div class="q">${f.q}</div>
+        <div class="a">${f.a}</div>
+      </div>`).join('')}
+    </div>
+
+    <div class="dp-cta">
+      <h3 class="dp-h3">지금 ${product}을(를) 만나보세요</h3>
+      <p class="dp-p">${content.closing}</p>
+      <span class="dp-btn">지금 구매하기</span>
+    </div>
+    <div class="dp-footer">본 상세페이지는 자동 생성된 초안입니다. 스펙·인증·이미지는 실제 상품 정보로 반드시 교체해 주세요.</div>
+  `;
+  renderMediaGallery();
+}
+
+/* ---------------- 렌더링: 영상 프롬프트 (5초 x 3클립) ---------------- */
+function buildVideoPrompts(product, kws, ratio, aiCopy){
+  const isVertical = ratio === "9:16";
+  const size = isVertical ? "1080x1920" : "1920x1080";
+  const styleLine = isVertical
+    ? "숏폼(릴스/쇼츠) 리듬, 빠른 컷, 클로즈업 위주, 트렌디한 편집감"
+    : "차분한 무드 영상, 느린 카메라 무브먼트, 라이프스타일 톤";
+  const kwLine = kws.slice(0,4).map(k=>k.kw).join(", ");
+  const isAI = Boolean(aiCopy && Array.isArray(aiCopy.videoClips) && aiCopy.videoClips.length >= 3);
+
+  let clips;
+  if(isAI){
+    const c = aiCopy.videoClips;
+    clips = [
+      {title:"클립 1/3 — 오프닝 훅", time:"0:00–0:05", scene:c[0].scene, action:c[0].action, mood:c[0].mood},
+      {title:"클립 2/3 — 실사용 장면", time:"0:05–0:10", scene:c[1].scene, action:c[1].action, mood:c[1].mood},
+      {title:"클립 3/3 — 클로징 · CTA", time:"0:10–0:15", scene:c[2].scene, action:c[2].action, mood:c[2].mood},
+    ];
+  } else {
+    const attr1 = ATTR[Math.floor(seedRand(product,'v1')*ATTR.length)];
+    const attr2 = ATTR[Math.floor(seedRand(product,'v2')*ATTR.length)];
+    const situ = SITU[Math.floor(seedRand(product,'v3')*SITU.length)];
+    clips = [
+      {
+        title: "클립 1/3 — 오프닝 훅",
+        time: "0:00–0:05",
+        scene: `${product} 클로즈업으로 시작. 화면에 "${situ}에 이걸 안 쓴다고?" 느낌의 강한 첫인상을 주는 앵글. 카메라가 제품을 향해 살짝 줌인.`,
+        action: `제품이 등장하는 순간을 강조하는 짧고 임팩트 있는 동작 (예: 상자에서 꺼내기, 손으로 집어드는 동작).`,
+        mood: `${attr1} 이미지를 강조하는 선명한 색감, 밝고 또렷한 조명.`
+      },
+      {
+        title: "클립 2/3 — 실사용 장면",
+        time: "0:05–0:10",
+        scene: `${situ} 환경(자연광, 생활감 있는 배경) 속에서 사람이 ${product}을(를) 실제로 사용하는 장면. ${attr2} 특징이 드러나는 디테일 샷 포함.`,
+        action: `제품을 사용하는 손동작, 표정, 또는 제품 자체의 작동 모습을 자연스럽게 보여줌.`,
+        mood: `따뜻하고 신뢰감 있는 톤, 과포화 색감 지양, 제품 색이 도드라지도록 배경은 저채도.`
+      },
+      {
+        title: "클립 3/3 — 클로징 · CTA",
+        time: "0:10–0:15",
+        scene: `제품 디테일/텍스처 매크로 샷에서 시작해, 로고 또는 브랜드 컬러 배경으로 전환.`,
+        action: `화면 ${isVertical ? "하단 1/3" : "중앙 하단"} 영역에 굵은 산세리프 자막으로 "지금 확인하기" 텍스트 등장.`,
+        mood: `${styleLine}. 마지막 1초는 정지 화면처럼 여운을 주는 컷.`
+      }
+    ];
+  }
+
+  const prompts = clips.map((c)=>{
+    return `[${c.title} · ${c.time} · 5초 · 비율 ${ratio} (${size})]
+
+Subject: ${product}
+Scene: ${c.scene}
+Action: ${c.action}
+Mood & Lighting: ${c.mood}
+Style: ${styleLine}
+Keywords to reflect naturally (자막/분위기용): ${kwLine}
+Duration: 5 seconds
+Aspect ratio: ${ratio} (${size})
+No dialogue, no on-screen text unless specified above.`;
+  });
+  prompts.isAI = isAI;
+  return prompts;
+}
+
+function renderVideoClips(product, kws, ratio, aiCopy){
+  const prompts = buildVideoPrompts(product, kws, ratio, aiCopy);
+  state.videoPrompts = prompts;
+  state.lastAICopy = aiCopy || state.lastAICopy;
+  const banner = prompts.isAI
+    ? `<div class="source-banner real">🟢 AI가 이 상품에 맞춰 직접 작성한 장면 구성</div>`
+    : `<div class="source-banner mock">🟡 템플릿 기반 장면 구성 — server/.env에 GROQ_API_KEY를 넣으면 AI가 직접 작성합니다</div>`;
+  document.getElementById('videoClips').innerHTML = banner + prompts.map((p, i)=>`
+    <div class="clip-card">
+      <div class="clip-head">
+        <span class="clip-title"><span class="badge">${i+1}</span>클립 ${i+1} / 3</span>
+        <span class="clip-time">${i===0?'0:00–0:05':i===1?'0:05–0:10':'0:10–0:15'}</span>
+      </div>
+      <div class="prompt-box">${p}</div>
+      <div class="actions-row" style="margin-top:8px;">
+        <button class="btn btn-ghost btn-sm" onclick="copyVideoPrompt(${i})">이 클립 프롬프트 복사</button>
+      </div>
+    </div>`).join("") + `
+    <div class="actions-row">
+      <button class="btn btn-primary btn-sm" onclick="copyAllVideoPrompts()">클립 3개 전체 복사</button>
+    </div>`;
+}
+
+function renderRatioPreview(ratio){
+  const box = document.getElementById('framePreview');
+  if(ratio === "9:16"){
+    box.innerHTML = `<div class="shape" style="width:63px;height:112px;">9:16</div>`;
+  } else {
+    box.innerHTML = `<div class="shape" style="width:180px;height:101px;">16:9</div>`;
+  }
+}
+
+function setRatio(r){
+  state.ratio = r;
+  document.getElementById('ratio916').classList.toggle('active', r === "9:16");
+  document.getElementById('ratio169').classList.toggle('active', r === "16:9");
+  renderRatioPreview(r);
+  if(state.product){
+    renderVideoClips(state.product, state.keywords, r, state.lastAICopy);
+  }
+}
+
+/* ---------------- 메인 생성 ---------------- */
+document.getElementById('genBtn').addEventListener('click', async ()=>{
+  const product = document.getElementById('productName').value.trim();
+  if(!product){
+    alert("상품명을 먼저 입력해 주세요.");
+    return;
+  }
+  const description = document.getElementById('aiImgDesc').value.trim();
+  const genBtn = document.getElementById('genBtn');
+  genBtn.disabled = true;
+  genBtn.textContent = "생성 중... (AI 카피 작성에 최대 30초 소요)";
+
+  state.product = product;
+
+  let kws = await fetchRealKeywords(product);
+  let isReal = true;
+  if(!kws || !kws.length){
+    kws = scoreKeywords(product);
+    isReal = false;
+  }
+  state.keywords = kws;
+  state.usingRealData = isReal;
+  setConnStatus(isReal ? 'ok' : 'fail');
+
+  const aiCopy = await fetchAICopy(product, kws, description);
+  state.lastAICopy = aiCopy;
+
+  renderKeywords(kws, isReal);
+  renderTitles(product, kws, aiCopy);
+  renderDetail(product, kws, aiCopy);
+  renderVideoClips(product, kws, state.ratio, aiCopy);
+
+  genBtn.disabled = false;
+  genBtn.textContent = "전체 생성하기";
+});
+
+renderRatioPreview(state.ratio);
+checkServer();
+
+/* ---------------- 복사/다운로드 유틸 ---------------- */
+function showToast(){
+  const t = document.getElementById('toast');
+  t.classList.add('show');
+  setTimeout(()=>t.classList.remove('show'), 1500);
+}
+function copyKeywords(){
+  if(!state.keywords.length) return;
+  const text = state.keywords.map((k,i)=>`${i+1}. ${k.kw} | 검색량 ${k.volume} | 경쟁도 ${k.compLabelText} | 모바일 ${k.mobileRatio}%`).join("\n");
+  navigator.clipboard.writeText(text).then(showToast);
+}
+function copyDetail(){
+  const el = document.getElementById('detailCanvas');
+  navigator.clipboard.writeText(el.innerText).then(showToast);
+}
+function copyDetailHTML(){
+  const el = document.getElementById('detailCanvas');
+  navigator.clipboard.writeText(el.outerHTML).then(showToast);
+}
+function downloadDetailImage(){
+  const el = document.getElementById('detailCanvas');
+  if(!state.product){
+    alert("먼저 상품 정보를 생성해 주세요.");
+    return;
+  }
+  const btn = document.getElementById('downloadImgBtn');
+  const original = btn.textContent;
+  btn.disabled = true;
+  btn.textContent = "이미지 생성 중...";
+  html2canvas(el, {scale:2, useCORS:true, backgroundColor:"#ffffff", windowWidth:860}).then(canvas=>{
+    const link = document.createElement('a');
+    link.download = `${state.product}_상세페이지.png`;
+    link.href = canvas.toDataURL('image/png');
+    link.click();
+    btn.disabled = false;
+    btn.textContent = original;
+  }).catch(err=>{
+    console.error(err);
+    alert("이미지 생성에 실패했습니다. 다시 시도해 주세요.");
+    btn.disabled = false;
+    btn.textContent = original;
+  });
+}
+function copyVideoPrompt(i){
+  const text = state.videoPrompts[i];
+  if(!text) return;
+  navigator.clipboard.writeText(text).then(showToast);
+}
+function copyAllVideoPrompts(){
+  if(!state.videoPrompts.length) return;
+  const text = state.videoPrompts.join("\n\n----------\n\n");
+  navigator.clipboard.writeText(text).then(showToast);
+}
+</script>
+</body>
+</html>

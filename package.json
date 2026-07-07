@@ -1,0 +1,15 @@
+{
+  "name": "naver-keyword-proxy",
+  "version": "1.0.0",
+  "description": "네이버 검색광고/오픈API 프록시 서버 (SellForge 상품 키워드 생성기용)",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "axios": "^1.7.7",
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.5",
+    "express": "^4.19.2"
+  }
+}
