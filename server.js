@@ -16,6 +16,8 @@ const {
   NAVER_CLIENT_SECRET,
   GROQ_API_KEY,
   GROQ_MODEL = 'llama-3.3-70b-versatile',
+  GROQ_VISION_MODEL = 'meta-llama/llama-4-scout-17b-16e-instruct',
+  XAI_API_KEY,
   PORT = 3787
 } = process.env;
 
@@ -30,7 +32,8 @@ app.get('/api/health', (req, res) => {
     ok: true,
     adApiConfigured: Boolean(NAVER_AD_API_KEY && NAVER_AD_SECRET_KEY && NAVER_AD_CUSTOMER_ID),
     openApiConfigured: Boolean(NAVER_CLIENT_ID && NAVER_CLIENT_SECRET),
-    aiCopyConfigured: Boolean(GROQ_API_KEY)
+    aiCopyConfigured: Boolean(GROQ_API_KEY),
+    videoGenConfigured: Boolean(XAI_API_KEY)
   });
 });
 
@@ -210,7 +213,7 @@ app.get('/api/generate-image', async (req, res) => {
  */
 app.post('/api/generate-copy', async (req, res) => {
   try {
-    const { product, description, keywords, groqApiKeyOverride } = req.body || {};
+    const { product, description, keywords, groqApiKeyOverride, imageBase64 } = req.body || {};
     if (!product) return res.status(400).json({ error: 'product가 필요합니다.' });
     const activeGroqKey = groqApiKeyOverride || GROQ_API_KEY;
     if (!activeGroqKey) {
@@ -219,10 +222,45 @@ app.post('/api/generate-copy', async (req, res) => {
 
     const kwLine = Array.isArray(keywords) && keywords.length ? keywords.slice(0, 8).join(', ') : '(없음)';
 
+    // 이미지가 제공되면 먼저 비전 모델로 실제 이미지를 분석 (실패해도 무시하고 계속 진행)
+    let imageDescription = null;
+    if (imageBase64) {
+      try {
+        const visionResp = await axios.post(
+          'https://api.groq.com/openai/v1/chat/completions',
+          {
+            model: GROQ_VISION_MODEL,
+            temperature: 0.4,
+            messages: [
+              {
+                role: 'user',
+                content: [
+                  { type: 'text', text: '이 상품 이미지를 한국어로 분석해서 3~4문장으로 설명해줘. 형태, 색상, 재질, 눈에 띄는 디자인 요소, 예상되는 실제 사용 장면을 포함해줘. 상품 설명 문구 작성에 참고할 용도야.' },
+                  { type: 'image_url', image_url: { url: imageBase64 } }
+                ]
+              }
+            ]
+          },
+          {
+            headers: {
+              'Authorization': `Bearer ${activeGroqKey}`,
+              'Content-Type': 'application/json'
+            },
+            timeout: 25000
+          }
+        );
+        imageDescription = visionResp.data.choices?.[0]?.message?.content || null;
+      } catch (visionErr) {
+        console.error('[vision analysis error - 무시하고 계속 진행]', visionErr.response?.data || visionErr.message);
+        imageDescription = null;
+      }
+    }
+
     const systemPrompt = `당신은 한국 이커머스(스마트스토어/쿠팡) 전문 카피라이터입니다.
 주어진 실제 상품에 정확히 맞는 제목, 상세페이지 문구, 영상 프롬프트를 작성합니다.
 절대 상품과 무관한 일반적인 속성(예: 식품이 아닌데 "방수", 실내용품인데 "캠핑용")을 갖다 붙이지 마세요.
-상품명과 설명을 보고 실제로 그 상품에 해당하는 카테고리, 용도, 장점을 스스로 판단해서 작성하세요.
+상품명과 설명(이미지 분석 결과가 있다면 그 내용도 반드시 반영)을 보고 실제로 그 상품에 해당하는 카테고리, 용도, 장점을 스스로 판단해서 작성하세요.
+특히 영상 프롬프트(videoClips)의 장면(scene) 묘사는, 실제 이미지 분석 결과가 있다면 그 상품의 실제 형태·색상·질감이 화면에 드러나도록 구체적으로 작성하세요.
 다른 설명 없이 아래 JSON 스키마 그대로만 출력하세요 (마크다운 코드블록, 그 외 텍스트 절대 금지):
 {
   "titles": ["제목1", "제목2", "제목3", "제목4"],
@@ -249,7 +287,7 @@ app.post('/api/generate-copy', async (req, res) => {
 
     const userPrompt = `상품명: ${product}
 추가 설명(선택): ${description || '(없음)'}
-참고 키워드(자연스럽게 반영, 억지로 다 쓰지 않아도 됨): ${kwLine}`;
+${imageDescription ? `실제 상품 이미지 분석 결과 (AI 비전 모델이 이미지를 직접 보고 작성함, 반드시 반영할 것):\n${imageDescription}\n` : ''}참고 키워드(자연스럽게 반영, 억지로 다 쓰지 않아도 됨): ${kwLine}`;
 
     const response = await axios.post(
       'https://api.groq.com/openai/v1/chat/completions',
@@ -280,11 +318,87 @@ app.post('/api/generate-copy', async (req, res) => {
       return res.status(502).json({ error: 'AI 응답을 JSON으로 해석하지 못했습니다.', raw });
     }
 
-    res.json({ source: 'groq', copy: parsed });
+    res.json({ source: 'groq', copy: parsed, imageAnalyzed: Boolean(imageDescription) });
   } catch (err) {
     const detail = err.response?.data || err.message;
     console.error('[generate-copy error]', detail);
     res.status(502).json({ error: 'AI 카피 생성에 실패했습니다.', detail });
+  }
+});
+
+/**
+ * 실제 영상(+오디오) 생성 — xAI Grok Imagine API 사용 (유료, 본인 API 키 필요)
+ * POST /api/generate-video  body: { prompt, ratio, duration, xaiApiKeyOverride }
+ * 응답: { requestId }  -- 생성은 시간이 걸리므로 /api/video-status로 폴링해야 함
+ */
+app.post('/api/generate-video', async (req, res) => {
+  try {
+    const { prompt, ratio, duration, xaiApiKeyOverride } = req.body || {};
+    if (!prompt) return res.status(400).json({ error: 'prompt가 필요합니다.' });
+    const activeXaiKey = xaiApiKeyOverride || XAI_API_KEY;
+    if (!activeXaiKey) {
+      return res.status(400).json({ error: 'NO_XAI_KEY', message: 'Grok(xAI) API 키가 없습니다. 프롬프트만 복사해서 다른 영상 AI에 붙여넣어 사용하세요.' });
+    }
+
+    const aspectRatio = ratio === '9:16' ? '9:16' : '16:9';
+    const clipDuration = Number(duration) || 5;
+
+    const startResp = await axios.post(
+      'https://api.x.ai/v1/videos/generations',
+      {
+        model: 'grok-imagine-video',
+        prompt,
+        duration: clipDuration,
+        aspect_ratio: aspectRatio,
+        resolution: '720p'
+      },
+      {
+        headers: {
+          'Authorization': `Bearer ${activeXaiKey}`,
+          'Content-Type': 'application/json'
+        },
+        timeout: 20000
+      }
+    );
+
+    res.json({ requestId: startResp.data.request_id });
+  } catch (err) {
+    const detail = err.response?.data || err.message;
+    console.error('[generate-video error]', detail);
+    res.status(502).json({ error: 'Grok(xAI) 영상 생성 요청에 실패했습니다.', detail });
+  }
+});
+
+/**
+ * 영상 생성 상태 확인 (폴링용)
+ * GET /api/video-status?requestId=xxx&xaiApiKeyOverride=xxx
+ */
+app.get('/api/video-status', async (req, res) => {
+  try {
+    const { requestId, xaiApiKeyOverride } = req.query;
+    if (!requestId) return res.status(400).json({ error: 'requestId가 필요합니다.' });
+    const activeXaiKey = xaiApiKeyOverride || XAI_API_KEY;
+    if (!activeXaiKey) {
+      return res.status(400).json({ error: 'Grok(xAI) API 키가 없습니다.' });
+    }
+
+    const statusResp = await axios.get(`https://api.x.ai/v1/videos/${requestId}`, {
+      headers: { 'Authorization': `Bearer ${activeXaiKey}` },
+      timeout: 20000
+    });
+
+    const data = statusResp.data;
+    if (data.status === 'done' || data.status === 'completed') {
+      return res.json({ status: 'done', videoUrl: data.video?.url || null });
+    }
+    if (data.status === 'error') {
+      return res.json({ status: 'error', message: data.error || '생성 실패' });
+    }
+    res.json({ status: data.status || 'processing' });
+  } catch (err) {
+    const detail = err.response?.data || err.message;
+    console.error('[video-status error]', detail);
+    res.status(502).json({ error: '상태 확인에 실패했습니다.', detail });
   }
 });
 
@@ -293,4 +407,5 @@ app.listen(PORT, () => {
   console.log(`   - 검색광고 API 설정됨: ${Boolean(NAVER_AD_API_KEY && NAVER_AD_SECRET_KEY && NAVER_AD_CUSTOMER_ID)}`);
   console.log(`   - 오픈API(쇼핑/데이터랩) 설정됨: ${Boolean(NAVER_CLIENT_ID && NAVER_CLIENT_SECRET)}`);
   console.log(`   - AI 카피 생성(Groq) 설정됨: ${Boolean(GROQ_API_KEY)}`);
+  console.log(`   - 실제 영상 생성(Grok/xAI) 설정됨: ${Boolean(XAI_API_KEY)}`);
 });

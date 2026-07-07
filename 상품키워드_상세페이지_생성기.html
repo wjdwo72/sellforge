@@ -252,6 +252,11 @@
       <input type="text" id="groqKeyOverride" placeholder="gsk_로 시작하는 키를 여기 붙여넣으면, 서버 설정 대신 이 키를 사용합니다">
       <p style="font-size:11.5px;color:var(--sub);margin:6px 0 0;">💡 보통은 필요 없습니다. Render의 Environment Variables에 GROQ_API_KEY를 이미 등록하셨다면 이 칸은 비워두세요. 임시로 다른 키를 테스트하고 싶을 때만 여기에 입력하면 됩니다.</p>
     </div>
+    <div style="margin-top:14px;">
+      <label class="field-label">Grok(xAI) API 키 (선택 — 실제 재생되는 영상+오디오 자동 생성용, 유료)</label>
+      <input type="text" id="xaiKeyOverride" placeholder="xai-로 시작하는 키를 입력하면, 5번 영상 프롬프트 옆에 '실제 영상 생성' 버튼이 활성화됩니다">
+      <p style="font-size:11.5px;color:var(--sub);margin:6px 0 0;">💡 비워두면 지금처럼 복사용 프롬프트만 생성됩니다. 키를 넣으면 각 클립마다 "🎬 실제 영상 생성" 버튼으로 xAI Grok Imagine이 실제 영상(오디오 포함)을 만들어줍니다 — <b>사용한 만큼 요금이 부과되는 유료 API</b>이니 참고하세요.</p>
+    </div>
     <div class="disclaimer">
       ⓘ 실제 네이버 검색광고 API(키워드도구) 데이터를 쓰려면, 함께 제공되는 <b>server/</b> 폴더의 프록시 서버(로컬 또는 클라우드 배포)가 켜져 있어야 합니다 (브라우저는 CORS 정책 때문에 네이버 API를 직접 호출할 수 없습니다). 서버가 없어도 이 페이지는 정상 작동하며, 이 경우 추정 로직 기반 목업 데이터로 자동 대체됩니다. 설치 방법은 <b>server/README.md</b>를 확인하세요.
     </div>
@@ -367,7 +372,8 @@ let state = {
   usingRealData: false,
   videoPrompts: [],
   mediaItems: [],
-  lastAICopy: null
+  lastAICopy: null,
+  lastImageAnalyzed: false
 };
 
 /* ---------------- 이미지 업로드 ---------------- */
@@ -671,11 +677,11 @@ async function fetchRealKeywords(product){
 }
 
 /* Groq AI 기반 제목/상세페이지/영상 프롬프트 카피 요청 */
-async function fetchAICopy(product, keywords, description){
+async function fetchAICopy(product, keywords, description, imageDataUrl){
   const base = getServerUrl();
   const groqOverride = document.getElementById('groqKeyOverride').value.trim();
   const ctrl = new AbortController();
-  const t = setTimeout(()=>ctrl.abort(), 30000);
+  const t = setTimeout(()=>ctrl.abort(), 40000);
   try{
     const res = await fetch(`${base}/api/generate-copy`, {
       method: 'POST',
@@ -684,7 +690,8 @@ async function fetchAICopy(product, keywords, description){
         product,
         description: description || '',
         keywords: keywords.slice(0,8).map(k=>k.kw),
-        groqApiKeyOverride: groqOverride || undefined
+        groqApiKeyOverride: groqOverride || undefined,
+        imageBase64: imageDataUrl || undefined
       }),
       signal: ctrl.signal
     });
@@ -692,11 +699,30 @@ async function fetchAICopy(product, keywords, description){
     if(!res.ok) throw new Error('server error');
     const data = await res.json();
     if(!data.copy) throw new Error('no copy');
+    state.lastImageAnalyzed = Boolean(data.imageAnalyzed);
     return data.copy;
   }catch(e){
     clearTimeout(t);
     return null;
   }
+}
+
+/* 화면에 표시된 <img> 요소를 base64 데이터 URL로 변환 (업로드/AI생성 이미지 모두 대응) */
+function imageElementToBase64(imgEl){
+  return new Promise((resolve)=>{
+    try{
+      const canvas = document.createElement('canvas');
+      const w = imgEl.naturalWidth || 800;
+      const h = imgEl.naturalHeight || 600;
+      canvas.width = w;
+      canvas.height = h;
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(imgEl, 0, 0, w, h);
+      resolve(canvas.toDataURL('image/jpeg', 0.85));
+    }catch(e){
+      resolve(null);
+    }
+  });
 }
 
 /* ---------------- 사전 데이터 (목업용) ---------------- */
@@ -1000,7 +1026,7 @@ function renderVideoClips(product, kws, ratio, aiCopy){
   state.videoPrompts = prompts;
   state.lastAICopy = aiCopy || state.lastAICopy;
   const banner = prompts.isAI
-    ? `<div class="source-banner real">🟢 AI가 이 상품에 맞춰 직접 작성한 장면 구성</div>`
+    ? `<div class="source-banner real">🟢 AI가 이 상품에 맞춰 직접 작성한 장면 구성${state.lastImageAnalyzed ? ' (업로드한 이미지 분석 결과 반영됨)' : ''}</div>`
     : `<div class="source-banner mock">🟡 템플릿 기반 장면 구성 — server/.env에 GROQ_API_KEY를 넣으면 AI가 직접 작성합니다</div>`;
   document.getElementById('videoClips').innerHTML = banner + prompts.map((p, i)=>`
     <div class="clip-card">
@@ -1011,7 +1037,9 @@ function renderVideoClips(product, kws, ratio, aiCopy){
       <div class="prompt-box">${p}</div>
       <div class="actions-row" style="margin-top:8px;">
         <button class="btn btn-ghost btn-sm" onclick="copyVideoPrompt(${i})">이 클립 프롬프트 복사</button>
+        <button class="btn btn-primary btn-sm" id="genVideoBtn${i}" onclick="generateRealVideo(${i})">🎬 실제 영상 생성</button>
       </div>
+      <div id="videoResult${i}" style="margin-top:10px;"></div>
     </div>`).join("") + `
     <div class="actions-row">
       <button class="btn btn-primary btn-sm" onclick="copyAllVideoPrompts()">클립 3개 전체 복사</button>
@@ -1047,7 +1075,7 @@ document.getElementById('genBtn').addEventListener('click', async ()=>{
   const description = document.getElementById('aiImgDesc').value.trim();
   const genBtn = document.getElementById('genBtn');
   genBtn.disabled = true;
-  genBtn.textContent = "생성 중... (AI 카피 작성에 최대 30초 소요)";
+  genBtn.textContent = "생성 중... (이미지 분석 + AI 카피 작성, 최대 40초 소요)";
 
   state.product = product;
 
@@ -1061,7 +1089,10 @@ document.getElementById('genBtn').addEventListener('click', async ()=>{
   state.usingRealData = isReal;
   setConnStatus(isReal ? 'ok' : 'fail');
 
-  const aiCopy = await fetchAICopy(product, kws, description);
+  const hasProvidedImg = imgPreview.style.display !== 'none' && imgPreview.src;
+  const imageDataUrl = hasProvidedImg ? await imageElementToBase64(imgPreview) : null;
+
+  const aiCopy = await fetchAICopy(product, kws, description, imageDataUrl);
   state.lastAICopy = aiCopy;
 
   renderKeywords(kws, isReal);
@@ -1077,23 +1108,59 @@ renderRatioPreview(state.ratio);
 checkServer();
 
 /* ---------------- 복사/다운로드 유틸 ---------------- */
-function showToast(){
+function showToast(msg){
   const t = document.getElementById('toast');
+  t.textContent = msg || '복사되었습니다';
   t.classList.add('show');
   setTimeout(()=>t.classList.remove('show'), 1500);
 }
+
+/* file:// 로 열었을 때(비보안 컨텍스트)는 navigator.clipboard가 막혀있을 수 있어
+   구식 execCommand 방식으로 자동 대체하는 견고한 복사 함수 */
+function copyTextRobust(text){
+  return new Promise((resolve, reject)=>{
+    if(navigator.clipboard && window.isSecureContext){
+      navigator.clipboard.writeText(text).then(resolve).catch(()=>{
+        fallbackCopy(text) ? resolve() : reject(new Error('copy failed'));
+      });
+    } else {
+      fallbackCopy(text) ? resolve() : reject(new Error('copy failed'));
+    }
+  });
+}
+function fallbackCopy(text){
+  const ta = document.createElement('textarea');
+  ta.value = text;
+  ta.style.position = 'fixed';
+  ta.style.top = '0';
+  ta.style.left = '-9999px';
+  ta.style.opacity = '0';
+  document.body.appendChild(ta);
+  ta.focus();
+  ta.select();
+  let ok = false;
+  try{ ok = document.execCommand('copy'); }catch(e){ ok = false; }
+  document.body.removeChild(ta);
+  return ok;
+}
+function copyWithFeedback(text){
+  copyTextRobust(text).then(()=>showToast()).catch(()=>{
+    alert("자동 복사에 실패했습니다. 아래 표시된 텍스트를 길게 눌러(또는 드래그해서) 직접 복사해주세요.");
+  });
+}
+
 function copyKeywords(){
   if(!state.keywords.length) return;
   const text = state.keywords.map((k,i)=>`${i+1}. ${k.kw} | 검색량 ${k.volume} | 경쟁도 ${k.compLabelText} | 모바일 ${k.mobileRatio}%`).join("\n");
-  navigator.clipboard.writeText(text).then(showToast);
+  copyWithFeedback(text);
 }
 function copyDetail(){
   const el = document.getElementById('detailCanvas');
-  navigator.clipboard.writeText(el.innerText).then(showToast);
+  copyWithFeedback(el.innerText);
 }
 function copyDetailHTML(){
   const el = document.getElementById('detailCanvas');
-  navigator.clipboard.writeText(el.outerHTML).then(showToast);
+  copyWithFeedback(el.outerHTML);
 }
 function downloadDetailImage(){
   const el = document.getElementById('detailCanvas');
@@ -1122,12 +1189,90 @@ function downloadDetailImage(){
 function copyVideoPrompt(i){
   const text = state.videoPrompts[i];
   if(!text) return;
-  navigator.clipboard.writeText(text).then(showToast);
+  copyWithFeedback(text);
 }
 function copyAllVideoPrompts(){
   if(!state.videoPrompts.length) return;
   const text = state.videoPrompts.join("\n\n----------\n\n");
-  navigator.clipboard.writeText(text).then(showToast);
+  copyWithFeedback(text);
+}
+
+/* ---------------- 실제 영상(+오디오) 생성 — Grok(xAI) API ---------------- */
+async function generateRealVideo(i){
+  const prompt = state.videoPrompts[i];
+  if(!prompt) return;
+
+  const base = getServerUrl();
+  const xaiKey = document.getElementById('xaiKeyOverride').value.trim();
+  const btn = document.getElementById(`genVideoBtn${i}`);
+  const resultBox = document.getElementById(`videoResult${i}`);
+  const originalText = btn.textContent;
+  btn.disabled = true;
+  btn.textContent = "영상 생성 요청 중...";
+  resultBox.innerHTML = "";
+
+  try{
+    const startRes = await fetch(`${base}/api/generate-video`, {
+      method: 'POST',
+      headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({
+        prompt,
+        ratio: state.ratio,
+        duration: 5,
+        xaiApiKeyOverride: xaiKey || undefined
+      })
+    });
+    const startData = await startRes.json();
+
+    if(!startRes.ok || !startData.requestId){
+      if(startData.error === 'NO_XAI_KEY'){
+        alert("Grok(xAI) API 키가 없어서 실제 영상 생성은 건너뜁니다. 위의 프롬프트를 복사해서 다른 영상 AI에 붙여넣어 사용하세요.");
+      } else {
+        alert(startData.message || "영상 생성 요청에 실패했습니다.");
+      }
+      btn.disabled = false;
+      btn.textContent = originalText;
+      return;
+    }
+
+    const requestId = startData.requestId;
+    const maxAttempts = 40; // 약 40 x 3초 = 최대 2분 대기
+    for(let attempt = 0; attempt < maxAttempts; attempt++){
+      btn.textContent = `생성 중... (${attempt * 3}초 경과)`;
+      await new Promise(r=>setTimeout(r, 3000));
+
+      const statusUrl = `${base}/api/video-status?requestId=${encodeURIComponent(requestId)}${xaiKey ? '&xaiApiKeyOverride='+encodeURIComponent(xaiKey) : ''}`;
+      const statusRes = await fetch(statusUrl);
+      const statusData = await statusRes.json();
+
+      if(statusData.status === 'done' && statusData.videoUrl){
+        resultBox.innerHTML = `
+          <video src="${statusData.videoUrl}" controls style="width:100%;border-radius:10px;display:block;"></video>
+          <div class="actions-row" style="margin-top:8px;">
+            <a href="${statusData.videoUrl}" download="클립${i+1}.mp4" target="_blank" class="btn btn-ghost btn-sm">영상 다운로드</a>
+          </div>`;
+        btn.disabled = false;
+        btn.textContent = "🎬 다시 생성";
+        return;
+      }
+      if(statusData.status === 'error'){
+        alert("영상 생성에 실패했습니다: " + (statusData.message || '알 수 없는 오류'));
+        btn.disabled = false;
+        btn.textContent = originalText;
+        return;
+      }
+      // status === 'processing' 등이면 계속 대기
+    }
+
+    alert("영상 생성이 예상보다 오래 걸리고 있습니다. 잠시 후 다시 시도해주세요.");
+    btn.disabled = false;
+    btn.textContent = originalText;
+  }catch(e){
+    console.error(e);
+    alert("영상 생성 중 오류가 발생했습니다. 서버 연결 상태를 확인해주세요.");
+    btn.disabled = false;
+    btn.textContent = originalText;
+  }
 }
 </script>
 </body>
