@@ -210,9 +210,10 @@ app.get('/api/generate-image', async (req, res) => {
  */
 app.post('/api/generate-copy', async (req, res) => {
   try {
-    const { product, description, keywords } = req.body || {};
+    const { product, description, keywords, groqApiKeyOverride } = req.body || {};
     if (!product) return res.status(400).json({ error: 'product가 필요합니다.' });
-    if (!GROQ_API_KEY) {
+    const activeGroqKey = groqApiKeyOverride || GROQ_API_KEY;
+    if (!activeGroqKey) {
       return res.status(500).json({ error: 'GROQ_API_KEY가 설정되지 않았습니다. server/.env 파일을 확인하세요.' });
     }
 
@@ -263,7 +264,7 @@ app.post('/api/generate-copy', async (req, res) => {
       },
       {
         headers: {
-          'Authorization': `Bearer ${GROQ_API_KEY}`,
+          'Authorization': `Bearer ${activeGroqKey}`,
           'Content-Type': 'application/json'
         },
         timeout: 30000
